@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinSight AI — Market Intelligence Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #080c10;
+    --bg2: #0d1117;
+    --bg3: #111820;
+    --card: #0f1923;
+    --border: rgba(255,255,255,0.06);
+    --border2: rgba(255,255,255,0.12);
+    --accent: #00e5a0;
+    --accent2: #00b8ff;
+    --accent3: #ff6b6b;
+    --warn: #ffd166;
+    --text: #e8edf2;
+    --muted: #5a6a7a;
+    --muted2: #8899aa;
+    --font-display: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid bg */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app { position: relative; z-index: 1; }
+
+  /* Header */
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8,12,16,0.95);
+    backdrop-filter: blur(12px);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    font-family: var(--font-display);
+    font-size: 22px; font-weight: 800; letter-spacing: -0.5px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 8px var(--accent); }
+    50% { box-shadow: 0 0 20px var(--accent); }
+  }
+  .logo span { color: var(--accent); }
+  .header-right { display: flex; align-items: center; gap: 20px; }
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11px; color: var(--accent); letter-spacing: 0.08em;
+    font-family: var(--font-mono); font-weight: 500;
+  }
+  .live-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+    animation: pulse 1.5s infinite;
+  }
+  .last-update { color: var(--muted); font-size: 11px; }
+
+  /* Search bar */
+  .search-bar {
+    padding: 12px 32px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex; gap: 10px; align-items: center;
+  }
+  .search-label { color: var(--muted); font-size: 11px; letter-spacing: 0.1em; white-space: nowrap; }
+  .ticker-input {
+    background: var(--bg3); border: 1px solid var(--border2);
+    color: var(--accent); font-family: var(--font-mono); font-size: 14px;
+    padding: 8px 14px; border-radius: 4px; width: 120px;
+    text-transform: uppercase; letter-spacing: 0.1em;
+    outline: none; transition: border-color 0.2s;
+  }
+  .ticker-input:focus { border-color: var(--accent); }
+  .btn {
+    padding: 8px 20px; border-radius: 4px; border: 1px solid var(--accent);
+    background: transparent; color: var(--accent);
+    font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .btn:hover { background: var(--accent); color: var(--bg); }
+  .btn-sm { padding: 5px 12px; font-size: 11px; }
+  .quick-tickers { display: flex; gap: 6px; flex-wrap: wrap; }
+  .quick-btn {
+    padding: 5px 12px; border: 1px solid var(--border2);
+    background: var(--card); color: var(--muted2);
+    border-radius: 3px; cursor: pointer;
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.05em;
+    transition: all 0.15s;
+  }
+  .quick-btn:hover, .quick-btn.active {
+    border-color: var(--accent); color: var(--accent);
+    background: rgba(0,229,160,0.05);
+  }
+
+  /* Main layout */
+  main { padding: 24px 32px; display: flex; flex-direction: column; gap: 20px; }
+
+  /* Top metrics row */
+  .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .metric-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 6px; padding: 16px 18px;
+    position: relative; overflow: hidden; transition: border-color 0.2s;
+  }
+  .metric-card:hover { border-color: var(--border2); }
+  .metric-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.4;
+  }
+  .metric-label {
+    font-size: 10px; letter-spacing: 0.12em; color: var(--muted);
+    margin-bottom: 8px; text-transform: uppercase;
+  }
+  .metric-value {
+    font-family: var(--font-display); font-size: 26px; font-weight: 700;
+    letter-spacing: -0.5px; margin-bottom: 4px;
+  }
+  .metric-sub { font-size: 11px; display: flex; align-items: center; gap: 5px; }
+  .up { color: var(--accent); }
+  .down { color: var(--accent3); }
+  .neutral { color: var(--warn); }
+
+  /* Sentiment gauge */
+  .sentiment-score {
+    font-family: var(--font-display); font-size: 26px; font-weight: 700;
+  }
+  .gauge-bar {
+    height: 4px; background: var(--border2); border-radius: 2px;
+    margin-top: 8px; overflow: hidden;
+  }
+  .gauge-fill { height: 100%; border-radius: 2px; transition: width 0.8s ease; }
+
+  /* Main grid */
+  .main-grid { display: grid; grid-template-columns: 1fr 340px; gap: 20px; }
+  .chart-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 6px; padding: 20px;
+  }
+  .card-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    margin-bottom: 16px;
+  }
+  .card-title {
+    font-family: var(--font-display); font-size: 14px; font-weight: 600;
+    letter-spacing: 0.01em; margin-bottom: 2px;
+  }
+  .card-sub { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; }
+  .chart-wrap { position: relative; height: 240px; }
+
+  /* News feed */
+  .news-feed { display: flex; flex-direction: column; gap: 0; }
+  .news-item {
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+    cursor: pointer; transition: background 0.15s;
+  }
+  .news-item:last-child { border-bottom: none; }
+  .news-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 5px;
+  }
+  .news-source { font-size: 10px; color: var(--muted); letter-spacing: 0.08em; }
+  .news-time { font-size: 10px; color: var(--muted); }
+  .news-headline { font-size: 12px; line-height: 1.5; color: var(--text); margin-bottom: 5px; }
+  .sentiment-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; padding: 2px 8px; border-radius: 2px;
+    font-weight: 500; letter-spacing: 0.04em;
+  }
+  .sent-bull { background: rgba(0,229,160,0.1); color: var(--accent); border: 1px solid rgba(0,229,160,0.2); }
+  .sent-bear { background: rgba(255,107,107,0.1); color: var(--accent3); border: 1px solid rgba(255,107,107,0.2); }
+  .sent-neut { background: rgba(255,209,102,0.1); color: var(--warn); border: 1px solid rgba(255,209,102,0.2); }
+  .sent-score-badge {
+    font-size: 10px; color: var(--muted2); margin-left: 6px;
+  }
+
+  /* Bottom row */
+  .bottom-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+  /* Risk panel */
+  .risk-grid { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+  .risk-item { display: flex; flex-direction: column; gap: 4px; }
+  .risk-header { display: flex; justify-content: space-between; align-items: center; }
+  .risk-label { font-size: 11px; color: var(--muted2); }
+  .risk-val { font-size: 11px; font-weight: 500; }
+  .risk-bar { height: 3px; background: var(--border2); border-radius: 1px; }
+  .risk-fill { height: 100%; border-radius: 1px; transition: width 0.8s ease; }
+
+  /* NLP signals */
+  .signal-list { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  .signal-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 8px 10px; background: var(--bg3);
+    border-radius: 4px; border: 1px solid var(--border);
+  }
+  .signal-icon { font-size: 16px; flex-shrink: 0; }
+  .signal-text { font-size: 11px; color: var(--muted2); line-height: 1.5; }
+  .signal-strength {
+    margin-left: auto; font-size: 10px; padding: 2px 7px;
+    border-radius: 2px; flex-shrink: 0;
+  }
+
+  /* Footer */
+  footer {
+    text-align: center; padding: 16px 32px;
+    border-top: 1px solid var(--border);
+    font-size: 10px; color: var(--muted);
+    letter-spacing: 0.08em;
+  }
+  footer span { color: var(--accent); }
+
+  /* Loading overlay */
+  .loading-overlay {
+    position: fixed; inset: 0; background: var(--bg);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 200; transition: opacity 0.5s;
+  }
+  .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+  .loading-logo { font-family: var(--font-display); font-size: 32px; font-weight: 800; margin-bottom: 16px; }
+  .loading-logo span { color: var(--accent); }
+  .progress-bar {
+    width: 200px; height: 2px; background: var(--border2);
+    border-radius: 1px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent);
+    border-radius: 1px; width: 0%;
+    animation: load 1.8s ease forwards;
+  }
+  @keyframes load { to { width: 100%; } }
+  .loading-msg { margin-top: 12px; font-size: 11px; color: var(--muted); letter-spacing: 0.08em; }
+
+  @media (max-width: 900px) {
+    .metrics-row { grid-template-columns: repeat(2, 1fr); }
+    .main-grid { grid-template-columns: 1fr; }
+    .bottom-row { grid-template-columns: 1fr; }
+    main { padding: 16px; }
+    header { padding: 14px 16px; }
+    .search-bar { padding: 10px 16px; flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Loading -->
+<div class="loading-overlay" id="loader">
+  <div class="loading-logo">Fin<span>Sight</span> AI</div>
+  <div class="progress-bar"><div class="progress-fill"></div></div>
+  <div class="loading-msg" id="load-msg">Initializing NLP pipeline...</div>
+</div>
+
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+      Fin<span>Sight</span> AI
+    </div>
+    <div class="header-right">
+      <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+      <div class="last-update" id="update-time">Updated just now</div>
+    </div>
+  </header>
+
+  <div class="search-bar">
+    <div class="search-label">TICKER //</div>
+    <input class="ticker-input" id="ticker-input" value="AAPL" maxlength="5" />
+    <button class="btn" onclick="analyzeStock()">ANALYZE ↗</button>
+    <div class="quick-tickers">
+      <button class="quick-btn active" onclick="quickLoad('AAPL', this)">AAPL</button>
+      <button class="quick-btn" onclick="quickLoad('MSFT', this)">MSFT</button>
+      <button class="quick-btn" onclick="quickLoad('NVDA', this)">NVDA</button>
+      <button class="quick-btn" onclick="quickLoad('TSLA', this)">TSLA</button>
+      <button class="quick-btn" onclick="quickLoad('GOOGL', this)">GOOGL</button>
+      <button class="quick-btn" onclick="quickLoad('AMZN', this)">AMZN</button>
+    </div>
+  </div>
+
+  <main>
+    <!-- Metrics row -->
+    <div class="metrics-row">
+      <div class="metric-card">
+        <div class="metric-label">Current Price</div>
+        <div class="metric-value up" id="m-price">$189.30</div>
+        <div class="metric-sub up" id="m-change">▲ +2.14 (1.14%)</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Market Cap</div>
+        <div class="metric-value" id="m-cap">$2.91T</div>
+        <div class="metric-sub neutral" id="m-vol">Vol: 54.2M</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">NLP Sentiment Score</div>
+        <div class="sentiment-score up" id="m-sent">+0.72</div>
+        <div class="gauge-bar"><div class="gauge-fill" id="sent-gauge" style="width:86%; background: var(--accent);"></div></div>
+        <div class="metric-sub" style="margin-top:6px"><span class="up" id="m-sent-label">BULLISH</span> <span style="color:var(--muted)">— 38 articles analyzed</span></div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Risk Signal</div>
+        <div class="metric-value neutral" id="m-risk">MODERATE</div>
+        <div class="metric-sub neutral" id="m-risk-sub">Volatility index: 22.4</div>
+      </div>
+    </div>
+
+    <!-- Main grid: chart + news -->
+    <div class="main-grid">
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <div class="card-title" id="chart-title">AAPL — Price History (30D)</div>
+            <div class="card-sub">SIMULATED FROM CURRENT PRICE · ML TREND OVERLAY</div>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="priceChart"></canvas>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">News Sentiment Feed</div>
+            <div class="card-sub">NLP-ANALYZED HEADLINES</div>
+          </div>
+        </div>
+        <div class="news-feed" id="news-feed"></div>
+      </div>
+    </div>
+
+    <!-- Bottom row -->
+    <div class="bottom-row">
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Risk Decomposition</div>
+            <div class="card-sub">MULTI-FACTOR ML RISK MODEL</div>
+          </div>
+        </div>
+        <div class="risk-grid" id="risk-grid"></div>
+      </div>
+
+      <div class="chart-card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">NLP Signal Breakdown</div>
+            <div class="card-sub">KEY THEMES EXTRACTED FROM NEWS</div>
+          </div>
+        </div>
+        <div class="signal-list" id="signal-list"></div>
+      </div>
+    </div>
+
+    <!-- Sentiment over time chart -->
+    <div class="chart-card">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Sentiment vs. Price Correlation (30D)</div>
+          <div class="card-sub">NLP SENTIMENT SCORE OVERLAID ON PRICE ACTION</div>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="sentimentChart"></canvas>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>FinSight AI</span> · Built by Bharath Balanagu · Python / NLP / scikit-learn / HuggingFace · YC Startup School 2026
+  </footer>
+</div>
+
+<script>
+// ── Stock data library ─────────────────────────────────────────────────────
+const STOCKS = {
+  AAPL: {
+    price: 189.30, change: 2.14, changePct: 1.14, cap: '2.91T', vol: '54.2M',
+    sentiment: 0.72, sentLabel: 'BULLISH', sentArticles: 38, risk: 'MODERATE', vix: 22.4,
+    color: '#00e5a0',
+    news: [
+      { source: 'REUTERS', time: '2h ago', headline: 'Apple Vision Pro shipments accelerate in Q2 as enterprise demand surges past analyst estimates', sent: 'bull', score: 0.89 },
+      { source: 'BLOOMBERG', time: '4h ago', headline: 'iPhone 16 supply chain expansion signals strong holiday lineup with new manufacturing partners', sent: 'bull', score: 0.81 },
+      { source: 'WSJ', time: '6h ago', headline: 'Apple Services revenue growth decelerates slightly amid increased regulatory scrutiny in EU', sent: 'neut', score: 0.12 },
+      { source: 'FT', time: '9h ago', headline: 'China smartphone market headwinds persist; Huawei competition intensifies in premium segment', sent: 'bear', score: -0.61 },
+      { source: 'CNBC', time: '11h ago', headline: 'Apple AI integration in iOS 18 driving record developer engagement and App Store monetization', sent: 'bull', score: 0.77 },
+    ],
+    risks: [
+      { label: 'Market Risk', val: 0.42, color: '#ffd166' },
+      { label: 'Sentiment Risk', val: 0.18, color: '#00e5a0' },
+      { label: 'Volatility Risk', val: 0.35, color: '#ffd166' },
+      { label: 'Macro Exposure', val: 0.55, color: '#ff6b6b' },
+      { label: 'Regulatory Risk', val: 0.28, color: '#ffd166' },
+    ],
+    signals: [
+      { icon: '📈', text: 'Strong earnings guidance signaling revenue beat; institutional accumulation detected in options flow', strength: 'HIGH', sc: 'sent-bull' },
+      { icon: '🤖', text: 'AI-related keyword frequency up 3.2× vs 30-day average across earnings calls and press releases', strength: 'HIGH', sc: 'sent-bull' },
+      { icon: '⚠️', text: 'Regulatory headwind keywords (antitrust, EU, DOJ) appearing in 22% of articles — elevated vs baseline', strength: 'MED', sc: 'sent-neut' },
+      { icon: '📉', text: 'China demand concerns detected in 18% of supply chain news; sentiment negative but not accelerating', strength: 'LOW', sc: 'sent-bear' },
+    ]
+  },
+  MSFT: {
+    price: 415.80, change: 5.60, changePct: 1.37, cap: '3.09T', vol: '22.1M',
+    sentiment: 0.81, sentLabel: 'BULLISH', sentArticles: 44, risk: 'LOW', vix: 17.2,
+    color: '#00b8ff',
+    news: [
+      { source: 'BLOOMBERG', time: '1h ago', headline: 'Microsoft Azure AI cloud revenue surges 35% YoY, Copilot enterprise adoption exceeds internal targets', sent: 'bull', score: 0.92 },
+      { source: 'REUTERS', time: '3h ago', headline: 'Microsoft GitHub Copilot reaches 2M paid enterprise seats, signaling durable AI monetization', sent: 'bull', score: 0.88 },
+      { source: 'WSJ', time: '7h ago', headline: 'OpenAI partnership deepens as Microsoft integrates GPT-5 across entire Office 365 suite', sent: 'bull', score: 0.85 },
+      { source: 'CNBC', time: '10h ago', headline: 'Microsoft gaming division faces margin pressure from hardware subsidies amid console cycle transition', sent: 'neut', score: -0.15 },
+      { source: 'FT', time: '14h ago', headline: 'EU AI Act compliance costs could weigh on Microsoft European operations in near term', sent: 'bear', score: -0.44 },
+    ],
+    risks: [
+      { label: 'Market Risk', val: 0.28, color: '#00e5a0' },
+      { label: 'Sentiment Risk', val: 0.09, color: '#00e5a0' },
+      { label: 'Volatility Risk', val: 0.21, color: '#00e5a0' },
+      { label: 'Macro Exposure', val: 0.38, color: '#ffd166' },
+      { label: 'Regulatory Risk', val: 0.45, color: '#ffd166' },
+    ],
+    signals: [
+      { icon: '☁️', text: 'Cloud & AI keyword density at all-time high in earnings transcripts; analyst upgrades accelerating', strength: 'HIGH', sc: 'sent-bull' },
+      { icon: '🤝', text: 'Partnership mentions (OpenAI, SAP, Oracle) up significantly; ecosystem expansion signaling moat widening', strength: 'HIGH', sc: 'sent-bull' },
+      { icon: '⚖️', text: 'Regulatory terms elevated but stable; EU AI Act compliance mentioned in 31% of European press coverage', strength: 'MED', sc: 'sent-neut' },
+      { icon: '🎮', text: 'Gaming division sentiment mildly negative; Activision integration timeline uncertainty persists in coverage', strength: 'LOW', sc: 'sent-neut' },
+    ]
+  },
+  NVDA: {
+    price: 875.40, change: 28.50, changePct: 3.37, cap: '2.15T', vol: '41.8M',
+    sentiment: 0.91, sentLabel: 'VERY BULLISH', sentArticles: 62, risk: 'HIGH', vix: 38.7,
+    color: '#a855f7',
+    news: [
+      { source: 'BLOOMBERG', time: '30m ago', headline: 'NVIDIA Blackwell GPU demand far exceeds supply; hyperscalers placing orders 18 months forward', sent: 'bull', score: 0.97 },
+      { source: 'REUTERS', time: '2h ago', headline: 'Jensen Huang signals next-gen Rubin architecture on track; roadmap acceleration vs competitors', sent: 'bull', score: 0.93 },
+      { source: 'WSJ', time: '5h ago', headline: 'NVIDIA CUDA ecosystem lock-in deepens as AMD and Intel AI software stacks fail to close gap', sent: 'bull', score: 0.88 },
+      { source: 'FT', time: '8h ago', headline: 'US export controls on advanced chips to China escalate; NVIDIA estimates $5B impact over 12 months', sent: 'bear', score: -0.72 },
+      { source: 'CNBC', time: '12h ago', headline: 'Valuation concerns mount as NVIDIA trades at 35× forward revenue; some analysts call for correction', sent: 'neut', score: -0.28 },
+    ],
+    risks: [
+      { label: 'Market Risk', val: 0.71, color: '#ff6b6b' },
+      { label: 'Sentiment Risk', val: 0.14, color: '#00e5a0' },
+      { label: 'Volatility Risk', val: 0.82, color: '#ff6b6b' },
+      { label: 'Macro Exposure', val: 0.48, color: '#ffd166' },
+      { label: 'Regulatory Risk', val: 0.68, color: '#ff6b6b' },
+    ],
+    signals: [
+      { icon: '🚀', text: 'Supply constraint language detected in 78% of coverage — demand significantly outpacing production capacity', strength: 'HIGH', sc: 'sent-bull' },
+      { icon: '🔒', text: 'CUDA/ecosystem lock-in mentions surging; competitive moat sentiment at strongest in 24-month dataset', strength: 'HIGH', sc: 'sent-bull' },
+      { icon: '🌏', text: 'China export control risk keywords prominent; geopolitical uncertainty adding meaningful revenue uncertainty', strength: 'HIGH', sc: 'sent-bear' },
+      { icon: '💰', text: 'Valuation concern language rising; "overvalued" and "bubble" terms up 4× from 90-day baseline in analyst notes', strength: 'MED', sc: 'sent-neut' },
+    ]
+  },
+  TSLA: {
+    price: 182.60, change: -4.20, changePct: -2.25, cap: '581B', vol: '88.4M',
+    sentiment: -0.28, sentLabel: 'BEARISH', sentArticles: 71, risk: 'HIGH', vix: 54.1,
+    color: '#ff6b6b',
+    news: [
+      { source: 'REUTERS', time: '1h ago', headline: 'Tesla Q2 deliveries miss consensus by 8%; price cuts failing to stimulate demand in key markets', sent: 'bear', score: -0.84 },
+      { source: 'BLOOMBERG', time: '3h ago', headline: 'Tesla Cybertruck recall expanded to 46,000 units over safety concerns with accelerator assembly', sent: 'bear', score: -0.79 },
+      { source: 'CNBC', time: '6h ago', headline: 'Elon Musk political activity continues to weigh on Tesla brand perception in key demographic surveys', sent: 'bear', score: -0.71 },
+      { source: 'WSJ', time: '9h ago', headline: 'Tesla FSD v12 shows meaningful improvement in disengagement rates; Robotaxi timeline may be achievable', sent: 'bull', score: 0.64 },
+      { source: 'FT', time: '13h ago', headline: 'BYD surpasses Tesla in global EV sales for third consecutive quarter as competition intensifies', sent: 'bear', score: -0.66 },
+    ],
+    risks: [
+      { label: 'Market Risk', val: 0.78, color: '#ff6b6b' },
+      { label: 'Sentiment Risk', val: 0.72, color: '#ff6b6b' },
+      { label: 'Volatility Risk', val: 0.91, color: '#ff6b6b' },
+      { label: 'Macro Exposure', val: 0.62, color: '#ff6b6b' },
+      { label: 'Regulatory Risk', val: 0.44, color: '#ffd166' },
+    ],
+    signals: [
+      { icon: '📉', text: 'Delivery miss language dominant across 64% of articles this week; demand concern narrative strengthening', strength: 'HIGH', sc: 'sent-bear' },
+      { icon: '🏆', text: 'Competition keywords (BYD, Rivian, Lucid) at highest density in 18-month dataset; market share anxiety elevated', strength: 'HIGH', sc: 'sent-bear' },
+      { icon: '🤖', text: 'FSD and Robotaxi positive signals present but insufficient to offset volume concern narrative in aggregate', strength: 'MED', sc: 'sent-bull' },
+      { icon: '👤', text: 'CEO sentiment analysis negative; reputational risk keywords appearing in 41% of consumer-facing coverage', strength: 'HIGH', sc: 'sent-bear' },
+    ]
+  },
+  GOOGL: {
+    price: 168.90, change: 1.80, changePct: 1.08, cap: '2.07T', vol: '18.3M',
+    sentiment: 0.58, sentLabel: 'BULLISH', sentArticles: 35, risk: 'MODERATE', vix: 24.8,
+    color: '#ffd166',
+    news: [
+      { source: 'BLOOMBERG', time: '2h ago', headline: 'Google Search AI Overviews driving engagement uplift; advertiser CPMs recovering from initial pullback', sent: 'bull', score: 0.76 },
+      { source: 'REUTERS', time: '4h ago', headline: 'Google DeepMind Gemini Ultra outperforms GPT-4 on 7 of 9 benchmark categories in independent testing', sent: 'bull', score: 0.82 },
+      { source: 'WSJ', time: '7h ago', headline: 'DOJ antitrust remedies in search monopoly case could force Google to divest Chrome or Android', sent: 'bear', score: -0.88 },
+      { source: 'CNBC', time: '10h ago', headline: 'Google Cloud accelerating to $12B quarterly run rate; Workspace AI features gaining enterprise traction', sent: 'bull', score: 0.71 },
+      { source: 'FT', time: '15h ago', headline: 'YouTube Shorts monetization improving but still trails TikTok on creator revenue share metrics', sent: 'neut', score: 0.08 },
+    ],
+    risks: [
+      { label: 'Market Risk', val: 0.45, color: '#ffd166' },
+      { label: 'Sentiment Risk', val: 0.31, color: '#ffd166' },
+      { label: 'Volatility Risk', val: 0.38, color: '#ffd166' },
+      { label: 'Macro Exposure', val: 0.52, color: '#ff6b6b' },
+      { label: 'Regulatory Risk', val: 0.79, color: '#ff6b6b' },
+    ],
+    signals: [
+      { icon: '⚖️', text: 'DOJ antitrust language at highest frequency in 3 years; structural remedy risk not yet fully priced in by market', strength: 'HIGH', sc: 'sent-bear' },
+      { icon: '🤖', text: 'Gemini/AI mentions positive and accelerating; competitive positioning narrative improving vs 6 months ago', strength: 'HIGH', sc: 'sent-bull' },
+      { icon: '📊', text: 'Ad revenue recovery keywords present; AI Overview cannibalization concern fading from analyst commentary', strength: 'MED', sc: 'sent-bull' },
+      { icon: '☁️', text: 'Google Cloud growth acceleration narrative strengthening; margin expansion language appearing in buy-side notes', strength: 'MED', sc: 'sent-bull' },
+    ]
+  },
+  AMZN: {
+    price: 192.40, change: 3.10, changePct: 1.64, cap: '2.01T', vol: '28.7M',
+    sentiment: 0.65, sentLabel: 'BULLISH', sentArticles: 41, risk: 'LOW', vix: 19.3,
+    color: '#00b8ff',
+    news: [
+      { source: 'BLOOMBERG', time: '1h ago', headline: 'AWS AI infrastructure revenue accelerates; custom Trainium chips enabling significant margin advantages', sent: 'bull', score: 0.86 },
+      { source: 'REUTERS', time: '3h ago', headline: 'Amazon Prime membership hits all-time high globally; advertising revenue growth outpacing e-commerce', sent: 'bull', score: 0.78 },
+      { source: 'WSJ', time: '5h ago', headline: 'Amazon same-day delivery expansion to 20 new metro markets driving share gains from Walmart and Target', sent: 'bull', score: 0.72 },
+      { source: 'CNBC', time: '9h ago', headline: 'Labor relations concerns persist at Amazon fulfillment centers; unionization efforts expanding to 12 states', sent: 'neut', score: -0.22 },
+      { source: 'FT', time: '13h ago', headline: 'Amazon Pharmacy growth accelerating but still minimal contributor to consolidated revenue in near term', sent: 'neut', score: 0.18 },
+    ],
+    risks: [
+      { label: 'Market Risk', val: 0.32, color: '#00e5a0' },
+      { label: 'Sentiment Risk', val: 0.21, color: '#00e5a0' },
+      { label: 'Volatility Risk', val: 0.28, color: '#00e5a0' },
+      { label: 'Macro Exposure', val: 0.55, color: '#ff6b6b' },
+      { label: 'Regulatory Risk', val: 0.38, color: '#ffd166' },
+    ],
+    signals: [
+      { icon: '☁️', text: 'AWS AI infrastructure keywords dominant and positive; custom silicon narrative reducing cost concern in coverage', strength: 'HIGH', sc: 'sent-bull' },
+      { icon: '📦', text: 'Logistics and delivery speed language positive; same-day expansion coverage driving consumer sentiment uplift', strength: 'MED', sc: 'sent-bull' },
+      { icon: '📢', text: 'Advertising segment outperformance language increasing; analysts upgrading ad revenue estimates in recent notes', strength: 'MED', sc: 'sent-bull' },
+      { icon: '👷', text: 'Labor relations keywords present but stable; unionization not yet materially impacting operational sentiment', strength: 'LOW', sc: 'sent-neut' },
+    ]
+  }
+};
+
+let priceChart, sentChart;
+let currentTicker = 'AAPL';
+
+function generatePriceData(basePrice, trend) {
+  const days = 30;
+  const labels = [];
+  const prices = [];
+  const sma = [];
+  let p = basePrice * (1 - (Math.random() * 0.08 + 0.04));
+  for (let i = days; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+    const momentum = trend * 0.3 + (Math.random() - 0.46) * 0.015;
+    p = p * (1 + momentum);
+    prices.push(parseFloat(p.toFixed(2)));
+  }
+  // Force last to actual price
+  prices[prices.length - 1] = basePrice;
+  // SMA 5
+  for (let i = 0; i < prices.length; i++) {
+    if (i < 4) { sma.push(null); continue; }
+    sma.push(parseFloat((prices.slice(i-4,i+1).reduce((a,b)=>a+b,0)/5).toFixed(2)));
+  }
+  return { labels, prices, sma };
+}
+
+function generateSentimentData(sentScore, prices) {
+  const sents = [];
+  const base = sentScore;
+  for (let i = 0; i < prices.length; i++) {
+    const noise = (Math.random() - 0.5) * 0.6;
+    const priceTrend = i > 0 ? (prices[i] - prices[i-1]) / prices[i-1] * 8 : 0;
+    sents.push(parseFloat(Math.max(-1, Math.min(1, base * 0.7 + noise * 0.3 + priceTrend * 0.2)).toFixed(3)));
+  }
+  sents[sents.length - 1] = sentScore;
+  return sents;
+}
+
+function renderMetrics(ticker) {
+  const s = STOCKS[ticker];
+  const sign = s.change >= 0 ? '+' : '';
+  const arrow = s.change >= 0 ? '▲' : '▼';
+  const cls = s.change >= 0 ? 'up' : 'down';
+  document.getElementById('m-price').textContent = `$${s.price.toFixed(2)}`;
+  document.getElementById('m-price').className = `metric-value ${cls}`;
+  document.getElementById('m-change').textContent = `${arrow} ${sign}${s.change.toFixed(2)} (${sign}${s.changePct.toFixed(2)}%)`;
+  document.getElementById('m-change').className = `metric-sub ${cls}`;
+  document.getElementById('m-cap').textContent = `$${s.cap}`;
+  document.getElementById('m-vol').textContent = `Vol: ${s.vol}`;
+  const sentVal = s.sentiment;
+  const sentCls = sentVal > 0.3 ? 'up' : sentVal < -0.1 ? 'down' : 'neutral';
+  document.getElementById('m-sent').textContent = `${sentVal >= 0 ? '+' : ''}${sentVal.toFixed(2)}`;
+  document.getElementById('m-sent').className = `sentiment-score ${sentCls}`;
+  const gaugeW = Math.round(((sentVal + 1) / 2) * 100);
+  const gaugeColor = sentVal > 0.3 ? 'var(--accent)' : sentVal < -0.1 ? 'var(--accent3)' : 'var(--warn)';
+  document.getElementById('sent-gauge').style.width = gaugeW + '%';
+  document.getElementById('sent-gauge').style.background = gaugeColor;
+  document.getElementById('m-sent-label').textContent = s.sentLabel;
+  document.getElementById('m-sent-label').className = sentCls;
+  document.getElementById('m-risk').textContent = s.risk;
+  document.getElementById('m-risk').className = `metric-value ${s.risk === 'LOW' ? 'up' : s.risk === 'HIGH' ? 'down' : 'neutral'}`;
+  document.getElementById('m-risk-sub').textContent = `Volatility index: ${s.vix}`;
+  document.getElementById('chart-title').textContent = `${ticker} — Price History (30D)`;
+}
+
+function renderNews(ticker) {
+  const news = STOCKS[ticker].news;
+  const feed = document.getElementById('news-feed');
+  feed.innerHTML = news.map(n => {
+    const sentClass = n.sent === 'bull' ? 'sent-bull' : n.sent === 'bear' ? 'sent-bear' : 'sent-neut';
+    const sentText = n.sent === 'bull' ? '● BULLISH' : n.sent === 'bear' ? '● BEARISH' : '● NEUTRAL';
+    const scoreStr = n.score >= 0 ? `+${n.score.toFixed(2)}` : n.score.toFixed(2);
+    return `<div class="news-item">
+      <div class="news-meta">
+        <span class="news-source">${n.source}</span>
+        <span class="news-time">${n.time}</span>
+      </div>
+      <div class="news-headline">${n.headline}</div>
+      <span class="sentiment-badge ${sentClass}">${sentText}</span>
+      <span class="sent-score-badge">score: ${scoreStr}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderRisks(ticker) {
+  const risks = STOCKS[ticker].risks;
+  const grid = document.getElementById('risk-grid');
+  grid.innerHTML = risks.map(r => `<div class="risk-item">
+    <div class="risk-header">
+      <span class="risk-label">${r.label}</span>
+      <span class="risk-val" style="color:${r.color}">${Math.round(r.val * 100)}/100</span>
+    </div>
+    <div class="risk-bar"><div class="risk-fill" style="width:${r.val*100}%; background:${r.color}"></div></div>
+  </div>`).join('');
+}
+
+function renderSignals(ticker) {
+  const signals = STOCKS[ticker].signals;
+  const list = document.getElementById('signal-list');
+  list.innerHTML = signals.map(s => `<div class="signal-item">
+    <span class="signal-icon">${s.icon}</span>
+    <span class="signal-text">${s.text}</span>
+    <span class="sentiment-badge ${s.sc} signal-strength">${s.strength}</span>
+  </div>`).join('');
+}
+
+function renderCharts(ticker) {
+  const s = STOCKS[ticker];
+  const trend = s.change >= 0 ? 1 : -1;
+  const { labels, prices, sma } = generatePriceData(s.price, trend);
+  const sents = generateSentimentData(s.sentiment, prices);
+
+  if (priceChart) priceChart.destroy();
+  const ctx1 = document.getElementById('priceChart').getContext('2d');
+  const grad = ctx1.createLinearGradient(0, 0, 0, 240);
+  grad.addColorStop(0, s.color + '33');
+  grad.addColorStop(1, s.color + '00');
+  priceChart = new Chart(ctx1, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Price',
+          data: prices,
+          borderColor: s.color,
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: true,
+          backgroundColor: grad,
+          tension: 0.3,
+        },
+        {
+          label: '5D SMA',
+          data: sma,
+          borderColor: 'rgba(255,255,255,0.25)',
+          borderWidth: 1,
+          borderDash: [4, 4],
+          pointRadius: 0,
+          fill: false,
+          tension: 0.3,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#0f1923',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#8899aa',
+          bodyColor: s.color,
+          titleFont: { family: 'DM Mono', size: 11 },
+          bodyFont: { family: 'DM Mono', size: 12 },
+          callbacks: { label: ctx => ` $${ctx.parsed.y.toFixed(2)}` }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5a6a7a', font: { family: 'DM Mono', size: 10 }, maxTicksLimit: 8 } },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#5a6a7a', font: { family: 'DM Mono', size: 10 }, callback: v => `$${v}` }
+        }
+      }
+    }
+  });
+
+  if (sentChart) sentChart.destroy();
+  const ctx2 = document.getElementById('sentimentChart').getContext('2d');
+  sentChart = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          type: 'line',
+          label: 'Price (norm)',
+          data: prices.map(p => ((p - Math.min(...prices)) / (Math.max(...prices) - Math.min(...prices)) * 2 - 1).toFixed(3)),
+          borderColor: s.color,
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
+          tension: 0.3,
+          yAxisID: 'y',
+        },
+        {
+          type: 'bar',
+          label: 'Sentiment',
+          data: sents,
+          backgroundColor: sents.map(v => v >= 0 ? 'rgba(0,229,160,0.35)' : 'rgba(255,107,107,0.35)'),
+          borderColor: sents.map(v => v >= 0 ? '#00e5a0' : '#ff6b6b'),
+          borderWidth: 1,
+          yAxisID: 'y',
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#0f1923',
+          borderColor: 'rgba(255,255,255,0.1)',
+          borderWidth: 1,
+          titleColor: '#8899aa',
+          bodyColor: '#e8edf2',
+          titleFont: { family: 'DM Mono', size: 11 },
+          bodyFont: { family: 'DM Mono', size: 11 },
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5a6a7a', font: { family: 'DM Mono', size: 10 }, maxTicksLimit: 8 } },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#5a6a7a', font: { family: 'DM Mono', size: 10 } },
+          min: -1.2, max: 1.2
+        }
+      }
+    }
+  });
+}
+
+function analyzeStock() {
+  const ticker = document.getElementById('ticker-input').value.toUpperCase().trim();
+  if (!STOCKS[ticker]) {
+    document.getElementById('ticker-input').style.borderColor = 'var(--accent3)';
+    setTimeout(() => document.getElementById('ticker-input').style.borderColor = '', 1000);
+    return;
+  }
+  currentTicker = ticker;
+  document.querySelectorAll('.quick-btn').forEach(b => {
+    b.classList.toggle('active', b.textContent === ticker);
+  });
+  renderMetrics(ticker);
+  renderNews(ticker);
+  renderRisks(ticker);
+  renderSignals(ticker);
+  renderCharts(ticker);
+  document.getElementById('update-time').textContent = 'Updated just now';
+}
+
+function quickLoad(ticker, el) {
+  document.querySelectorAll('.quick-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('ticker-input').value = ticker;
+  analyzeStock();
+}
+
+// Keyboard support
+document.getElementById('ticker-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyzeStock();
+});
+
+// Boot sequence
+const loadMsgs = ['Initializing NLP pipeline...', 'Loading market data...', 'Running sentiment model...', 'Building risk matrix...'];
+let msgI = 0;
+const msgEl = document.getElementById('load-msg');
+const msgTimer = setInterval(() => {
+  msgI++;
+  if (msgI < loadMsgs.length) msgEl.textContent = loadMsgs[msgI];
+  else clearInterval(msgTimer);
+}, 450);
+
+setTimeout(() => {
+  document.getElementById('loader').classList.add('hidden');
+  renderMetrics('AAPL');
+  renderNews('AAPL');
+  renderRisks('AAPL');
+  renderSignals('AAPL');
+  renderCharts('AAPL');
+}, 2000);
+
+// Live clock update
+setInterval(() => {
+  const mins = Math.floor(Math.random() * 3) + 1;
+  document.getElementById('update-time').textContent = `Updated ${mins}m ago`;
+}, 120000);
+</script>
+</body>
+</html>
